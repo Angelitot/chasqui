@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # El motor fijado es PostgreSQL 17 (ADR 0001): se omiten las versiones mayores.
+      - dependency-name: "io.zonky.test.postgres:embedded-postgres-binaries-bom"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"
@@ -15,3 +19,7 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      # El stack fijado es Java 21: se omiten las versiones mayores de la imagen.
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
