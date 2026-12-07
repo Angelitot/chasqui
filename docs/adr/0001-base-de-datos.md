@@ -11,7 +11,7 @@ Es habitual usar una base en memoria (H2) en los tests y PostgreSQL en producci�
 
 ## Decisión
 
-Usamos PostgreSQL en desarrollo, test y producción. Las pruebas de integración levantan PostgreSQL con Testcontainers. No usamos H2 ni ninguna otra base en memoria, y los tests nunca se conectan a bases remotas.
+Usamos PostgreSQL en desarrollo, test y producción. En desarrollo y en las pruebas corre como binarios reales de PostgreSQL 17 embebidos en proceso (zonky `embedded-postgres`), sin Docker. No usamos H2 ni ninguna otra base en memoria, y los tests nunca se conectan a bases remotas.
 
 ## Motivo
 
@@ -20,11 +20,11 @@ Un test verde tiene que significar que el código funciona contra el motor de pr
 ## Alternativas consideradas
 
 - **H2 en modo compatibilidad PostgreSQL**: rápido y sin Docker, pero solo imita parte del dialecto y no reproduce el aborto de transacción ni el bloqueo de filas.
-- **PostgreSQL embebido (binarios descargados por la librería de test)**: evita Docker, pero añade otra forma de levantar la base distinta de la de desarrollo y producción.
+- **Testcontainers PostgreSQL**: más cercano a producción, pero exige Docker, que el equipo de desarrollo no ejecuta. Queda como alternativa si cambia esa restricción.
 - **Base PostgreSQL compartida o remota para tests**: estado compartido entre ejecuciones, depende de la red y expone credenciales.
 
 ## Consecuencias
 
 - Positivas: un solo dialecto SQL; las migraciones Flyway se prueban tal como se ejecutan en producción; los tests detectan errores de concurrencia e idempotencia reales.
-- Negativas: Docker es requisito para ejecutar las pruebas y el entorno local; el arranque de los tests de integración es más lento.
-- A partir de ahora: SQL y migraciones se escriben solo para PostgreSQL; la versión mayor de PostgreSQL se fija igual en Testcontainers, en el entorno local y en producción.
+- Negativas: los binarios embebidos son PostgreSQL real pero no el mismo proceso empaquetado que en producción; el arranque de los tests de integración es más lento.
+- A partir de ahora: SQL y migraciones se escriben solo para PostgreSQL; la versión mayor de PostgreSQL (17) se fija igual en los binarios embebidos, en el entorno local y en producción.
