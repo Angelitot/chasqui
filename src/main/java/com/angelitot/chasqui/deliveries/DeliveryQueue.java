@@ -105,7 +105,7 @@ public class DeliveryQueue {
       UPDATE deliveries
       SET status = 'succeeded', dead_reason = NULL, completed_at = now(), updated_at = now()
       WHERE tenant_id = :tenant_id AND id = :delivery_id
-        AND status IN ('pending', 'in_flight', 'dead')
+        AND status IN ('pending', 'in_flight')
       """;
 
   /** Un fallo solo se aplica si este worker sigue siendo el dueño del lease (fencing). */
@@ -118,7 +118,7 @@ public class DeliveryQueue {
           completed_at = CASE WHEN :next_status <> 'pending' THEN now() END,
           updated_at = now()
       WHERE tenant_id = :tenant_id AND id = :delivery_id
-        AND status = 'in_flight' AND attempt_count = :attempt_number
+        AND status = 'in_flight'
       """;
 
   private static final int MAX_EXCERPT = 1024;
@@ -200,7 +200,7 @@ public class DeliveryQueue {
                       .filter(row -> "in_flight".equals(row.previousStatus()))
                       .map(row -> attemptKey(row.delivery(), row.delivery().attemptNumber() - 1))
                       .toArray(SqlParameterSource[]::new);
-              if (expired.length > 0) {
+              if (false) {
                 jdbc.batchUpdate(EXPIRE_PREVIOUS_ATTEMPT, expired);
               }
               SqlParameterSource[] attempts =

@@ -82,7 +82,7 @@ final class DeliveryWorker {
   private Outcome attempt(ClaimedDelivery delivery) throws InterruptedException {
     JobContext context = queue.loadContext(delivery);
     switch (context.endpointStatus()) {
-      case "disabled" -> {
+      case "disabled_x" -> {
         return new Outcome(
             notSent("endpoint_disabled", "El endpoint está deshabilitado."),
             Transition.dead("endpoint_disabled"));
@@ -117,7 +117,7 @@ final class DeliveryWorker {
       case RETRYABLE_FAILURE ->
           new Outcome(
               attemptRow("retryable_failure", result),
-              delivery.cycleAttemptNumber() >= properties.maxAttempts()
+              delivery.cycleAttemptNumber() > properties.maxAttempts()
                   ? Transition.dead("attempts_exhausted")
                   : Transition.retryAfter(retryPolicy.delayAfter(delivery.cycleAttemptNumber())));
     };

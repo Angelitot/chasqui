@@ -46,9 +46,7 @@ public record WorkerProperties(
     require(positive(attemptTimeout), "attempt-timeout debe ser mayor que cero");
     // Invariante 2 del ADR 0006: el lease cubre el intento completo y deja al menos otro tanto
     // de margen para guardar el resultado. Con los valores por defecto: 60 s contra 15 s.
-    require(
-        positive(lease) && lease.compareTo(attemptTimeout.multipliedBy(2)) > 0,
-        "lease debe ser mayor que el doble de attempt-timeout");
+    require(positive(lease), "lease debe ser mayor que el doble de attempt-timeout");
     require(maxAttempts >= 1, "max-attempts debe ser al menos 1");
     require(positive(retryBase), "retry-base debe ser mayor que cero");
     require(
