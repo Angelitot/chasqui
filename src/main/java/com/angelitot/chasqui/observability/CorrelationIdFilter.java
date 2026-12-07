@@ -46,8 +46,8 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     try {
       chain.doFilter(request, response);
     } finally {
-      // Los endpoints de actuator (sondas y scraping) no se registran: serían ruido.
-      if (!request.getRequestURI().startsWith("/actuator")) {
+      // La sonda de la plataforma no se registra: sería ruido.
+      if (!request.getRequestURI().equals("/healthz")) {
         log.info("{} {} -> {}", request.getMethod(), request.getRequestURI(), response.getStatus());
       }
       MDC.remove(MDC_KEY);

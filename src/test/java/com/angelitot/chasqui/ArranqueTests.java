@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -21,7 +22,11 @@ import org.springframework.test.context.DynamicPropertySource;
 /** Arranque real: servidor HTTP, PostgreSQL embebido y Flyway. */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = "management.prometheus.metrics.export.enabled=true")
+    properties = {
+      "management.prometheus.metrics.export.enabled=true",
+      // Como en el perfil dev: ni así debe /healthz mostrar detalles.
+      "management.endpoint.health.show-details=always"
+    })
 @ExtendWith(OutputCaptureExtension.class)
 class ArranqueTests {
 
@@ -34,14 +39,29 @@ class ArranqueTests {
 
   @LocalServerPort int port;
 
+  @LocalManagementPort int managementPort;
+
   @Autowired JdbcTemplate jdbc;
 
   @Test
-  void healthResponde200ConEstadoUp() throws Exception {
-    HttpResponse<String> response = get("/actuator/health", null);
+  void healthPublicoRespondeSoloElEstado() throws Exception {
+    HttpResponse<String> response = get("/healthz", null);
 
     assertThat(response.statusCode()).isEqualTo(200);
-    assertThat(response.body()).contains("\"status\":\"UP\"");
+    assertThat(response.body()).isEqualTo("{\"status\":\"UP\"}");
+  }
+
+  @Test
+  void healthDeActuatorSoloRespondePorElPuertoDeGestion() throws Exception {
+    assertThat(get("/actuator/health", null).statusCode()).isEqualTo(404);
+    assertThat(getGestion("/actuator/health").statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void laSondaPublicaNoSeRegistraEnLosLogs(CapturedOutput output) throws Exception {
+    get("/healthz", "sonda-1");
+
+    assertThat(output.getAll()).doesNotContain("GET /healthz");
   }
 
   @Test
@@ -55,9 +75,10 @@ class ArranqueTests {
   }
 
   @Test
-  void prometheusExponeMetricas() throws Exception {
-    HttpResponse<String> response = get("/actuator/prometheus", null);
+  void prometheusSoloRespondePorElPuertoDeGestion() throws Exception {
+    assertThat(get("/actuator/prometheus", null).statusCode()).isEqualTo(404);
 
+    HttpResponse<String> response = getGestion("/actuator/prometheus");
     assertThat(response.statusCode()).isEqualTo(200);
     assertThat(response.body()).contains("jvm_memory_used_bytes");
   }
@@ -72,7 +93,7 @@ class ArranqueTests {
 
   @Test
   void generaUnIdSiNoLlegaXRequestId() throws Exception {
-    HttpResponse<String> response = get("/actuator/health", null);
+    HttpResponse<String> response = get("/healthz", null);
 
     assertThat(response.headers().firstValue(CorrelationIdFilter.HEADER))
         .hasValueSatisfying(id -> assertThat(id).matches("[0-9a-f-]{36}"));
@@ -80,7 +101,7 @@ class ArranqueTests {
 
   @Test
   void descartaUnXRequestIdConCaracteresPeligrosos() throws Exception {
-    HttpResponse<String> response = get("/actuator/health", "mal\"id{x}");
+    HttpResponse<String> response = get("/healthz", "mal\"id{x}");
 
     assertThat(response.headers().firstValue(CorrelationIdFilter.HEADER))
         .hasValueSatisfying(id -> assertThat(id).matches("[0-9a-f-]{36}"));
@@ -93,5 +114,11 @@ class ArranqueTests {
       builder.header(CorrelationIdFilter.HEADER, requestId);
     }
     return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+  }
+
+  private HttpResponse<String> getGestion(String path) throws Exception {
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + managementPort + path)).build();
+    return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
   }
 }

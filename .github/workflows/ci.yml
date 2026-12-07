@@ -46,17 +46,34 @@ jobs:
       - name: Construir la imagen
         run: docker build -t chasqui:local .
 
-      - name: Levantar el stack y comprobar /actuator/health
+      - name: Levantar el stack y esperar a que esté sano
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Comprobar qué expone cada puerto
         run: |
-          docker compose up -d
-          for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
-              echo "health UP tras $((i * 3)) s"
+          test "$(curl -fsS http://localhost:8080/healthz)" = '{"status":"UP"}'
+          for ruta in health prometheus; do
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080/actuator/$ruta")
+            test "$codigo" = 404 || { echo "/actuator/$ruta respondió $codigo en el 8080" >&2; exit 1; }
+          done
+          if curl -s -o /dev/null http://localhost:8081/actuator/health; then
+            echo "El puerto de gestión está publicado" >&2
+            exit 1
+          fi
+          test "$(docker compose port prometheus 9090)" = "127.0.0.1:9090"
+
+      - name: Comprobar que Prometheus lee la aplicación
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS -G http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=up{job="chasqui"}' \
+              | grep -q '"value":\[[0-9.]*,"1"\]'; then
+              echo "destino up tras $((i * 3)) s como máximo"
               exit 0
             fi
             sleep 3
           done
-          echo "La aplicación no llegó a UP a tiempo" >&2
+          echo "Prometheus no ve la aplicación como up" >&2
+          curl -s http://127.0.0.1:9090/api/v1/targets >&2
           exit 1
 
       - name: Logs del stack (solo si falló)

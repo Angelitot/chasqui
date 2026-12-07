@@ -5,4 +5,5 @@ scrape_configs:
   - job_name: chasqui
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["app:8080"]
+      # Puerto de gestión: solo accesible por la red interna del compose.
+      - targets: ["app:8081"]

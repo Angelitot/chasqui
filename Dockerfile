@@ -20,4 +20,6 @@ COPY --from=build --chown=chasqui:chasqui /workspace/app.jar app.jar
 
 USER chasqui
 EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS http://localhost:8080/healthz || exit 1
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
