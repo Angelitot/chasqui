@@ -30,8 +30,9 @@ public final class EmbeddedPostgresSupport {
   }
 
   /** Arranca un PostgreSQL que conserva sus datos en {@code dataDir} entre ejecuciones. */
-  public static EmbeddedPostgres startPersistent(Path dataDir) throws IOException {
+  public static EmbeddedPostgres startPersistent(Path dataDir, int port) throws IOException {
     return EmbeddedPostgres.builder()
+        .setPort(port)
         .setDataDirectory(dataDir)
         .setCleanDataDirectory(false)
         .start();
