@@ -115,8 +115,7 @@ class RecuperacionTests {
     // Su fallo queda en el historial, pero la entrega sigue siendo del segundo worker.
     assertThat(db.status(delivery)).isEqualTo("in_flight");
     assertThat(db.attemptCount(delivery)).isEqualTo(2);
-    assertThat(slowMetrics.get("chasqui.deliveries.fencing.discarded").counter().count())
-        .isEqualTo(1.0);
+    assertThat(slowMetrics.get("chasqui.delivery.results.fenced").counter().count()).isEqualTo(1.0);
     releaseFast.countDown();
     await(Duration.ofSeconds(5), () -> "succeeded".equals(db.status(delivery)), "entregada");
     assertThat(db.outcomes(delivery)).containsExactly("retryable_failure", "succeeded");

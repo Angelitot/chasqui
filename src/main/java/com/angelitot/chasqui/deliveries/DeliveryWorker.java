@@ -3,6 +3,7 @@ package com.angelitot.chasqui.deliveries;
 import com.angelitot.chasqui.deliveries.DeliveryQueue.FinishedAttempt;
 import com.angelitot.chasqui.deliveries.DeliveryQueue.JobContext;
 import com.angelitot.chasqui.deliveries.DeliveryQueue.Transition;
+import com.angelitot.chasqui.observability.CorrelationIdFilter;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +51,8 @@ final class DeliveryWorker {
    * lease}, y hasta ahí tiene sentido reintentar el guardado.
    */
   void process(ClaimedDelivery delivery, Instant claimedAt) {
-    MDC.put("deliveryId", delivery.id().toString());
+    // En los logs de los workers, el correlationId es el id de la entrega (ARCHITECTURE.md).
+    MDC.put(CorrelationIdFilter.MDC_KEY, delivery.id().toString());
     MDC.put("tenantId", delivery.tenantId().toString());
     try {
       Instant start = clock.instant();
@@ -74,7 +76,7 @@ final class DeliveryWorker {
       FinishedAttempt finished = withDuration(outcome.attempt(), duration);
       save(delivery, finished, outcome.transition(), claimedAt.plus(properties.lease()));
     } finally {
-      MDC.remove("deliveryId");
+      MDC.remove(CorrelationIdFilter.MDC_KEY);
       MDC.remove("tenantId");
     }
   }

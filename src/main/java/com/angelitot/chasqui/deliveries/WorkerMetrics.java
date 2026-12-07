@@ -21,7 +21,7 @@ final class WorkerMetrics {
             .description("Entregas reclamadas por los workers")
             .register(registry);
     this.fencingDiscarded =
-        Counter.builder("chasqui.deliveries.fencing.discarded")
+        Counter.builder("chasqui.delivery.results.fenced")
             .description("Resultados de fallo descartados porque el lease ya era de otro worker")
             .register(registry);
     this.swept =
@@ -29,7 +29,7 @@ final class WorkerMetrics {
             .description("Entregas que pasaron a dead por lease vencido sin presupuesto")
             .register(registry);
     this.attemptDuration =
-        Timer.builder("chasqui.deliveries.attempt.duration")
+        Timer.builder("chasqui.delivery.attempt.duration")
             .description("Duración de los intentos de envío")
             .register(registry);
   }
@@ -47,7 +47,7 @@ final class WorkerMetrics {
   }
 
   void attempt(String outcome, Duration duration) {
-    Counter.builder("chasqui.deliveries.attempts")
+    Counter.builder("chasqui.delivery.attempts")
         .description("Intentos de envío por resultado")
         .tag("outcome", outcome)
         .register(registry)
