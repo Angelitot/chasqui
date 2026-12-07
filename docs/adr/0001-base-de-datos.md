@@ -1,0 +1,30 @@
+# ADR 0001: PostgreSQL como único motor en todos los entornos
+
+- **Estado**: Aceptado
+- **Fecha**: 2026-12-06
+
+## Contexto
+
+Chasqui garantiza la entrega al menos una vez y guarda el historial de intentos. Su corrección depende de comportamientos concretos de la base de datos: constraints únicos para la idempotencia, `INSERT ... ON CONFLICT`, bloqueo de filas para que varios workers no tomen la misma entrega, `timestamptz` y la semántica transaccional ante errores.
+
+Es habitual usar una base en memoria (H2) en los tests y PostgreSQL en producción. Esos motores difieren justo en esos puntos: en PostgreSQL un error aborta toda la transacción y en H2 no; la sintaxis y el soporte de `ON CONFLICT`, `FOR UPDATE SKIP LOCKED` y `timestamptz` no son equivalentes.
+
+## Decisión
+
+Usamos PostgreSQL en desarrollo, test y producción. Las pruebas de integración levantan PostgreSQL con Testcontainers. No usamos H2 ni ninguna otra base en memoria, y los tests nunca se conectan a bases remotas.
+
+## Motivo
+
+Un test verde tiene que significar que el código funciona contra el motor de producción. Con dos motores, los tests pueden pasar con un comportamiento que en producción falla, justo en la idempotencia y la concurrencia, que es lo que el servicio promete.
+
+## Alternativas consideradas
+
+- **H2 en modo compatibilidad PostgreSQL**: rápido y sin Docker, pero solo imita parte del dialecto y no reproduce el aborto de transacción ni el bloqueo de filas.
+- **PostgreSQL embebido (binarios descargados por la librería de test)**: evita Docker, pero añade otra forma de levantar la base distinta de la de desarrollo y producción.
+- **Base PostgreSQL compartida o remota para tests**: estado compartido entre ejecuciones, depende de la red y expone credenciales.
+
+## Consecuencias
+
+- Positivas: un solo dialecto SQL; las migraciones Flyway se prueban tal como se ejecutan en producción; los tests detectan errores de concurrencia e idempotencia reales.
+- Negativas: Docker es requisito para ejecutar las pruebas y el entorno local; el arranque de los tests de integración es más lento.
+- A partir de ahora: SQL y migraciones se escriben solo para PostgreSQL; la versión mayor de PostgreSQL se fija igual en Testcontainers, en el entorno local y en producción.
