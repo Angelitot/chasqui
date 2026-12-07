@@ -1,6 +1,6 @@
 # Arquitectura de Chasqui
 
-> **Estado:** diseño propuesto, pendiente de aprobación. Lo implementado hoy es el esqueleto: arranque, Flyway con la migración V1 vacía, Actuator, logs JSON y `correlationId`. Nada de lo descrito aquí sobre eventos, webhooks o entregas existe todavía en el código.
+> **Estado:** diseño aprobado el 2026-12-07, pendiente de implementar. Lo implementado hoy es el esqueleto: arranque, Flyway con la migración V1 vacía, Actuator, logs JSON y `correlationId`. Nada de lo descrito aquí sobre eventos, webhooks o entregas existe todavía en el código.
 
 ## Qué hace
 
@@ -37,7 +37,7 @@ PostgreSQL es la única pieza con estado: guarda los datos, hace de cola de trab
 
 | Paquete | Responsabilidad |
 |---|---|
-| `tenants` | Tenants, API keys, autenticación `Bearer` y límite de peticiones |
+| `tenants` | Tenants, alta por `/v1/admin/tenants`, API keys, autenticación `Bearer` y límite de peticiones |
 | `events` | `POST /v1/events`, idempotencia, fan-out a entregas y consulta de eventos |
 | `webhooks` | Endpoints, suscripciones por tipo, secretos de firma cifrados y política de URLs |
 | `deliveries` | Cola, ciclo del worker, firma, cliente HTTP con protección anti-SSRF, reintentos, cola de fallidos y reprocesamiento |
@@ -108,46 +108,50 @@ El evento no tiene estado propio. Su progreso se calcula desde sus entregas (ADR
 
 Solo por variables de entorno (`CLAUDE.md`):
 - **existentes:** `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`;
-- **previstas:** `CHASQUI_SECRETS_KEY` (ADR 0005) y los parámetros de reintentos, timeouts y límites (ADR 0003), con los valores propuestos por omisión.
+- **previstas:** `CHASQUI_SECRETS_KEY` y `CHASQUI_ADMIN_KEY` (ADR 0005), los parámetros de reintentos, timeouts y límites (ADR 0003), y los de workers, conexiones e hilos, con valores livianos por omisión (ADR 0006).
 
 ## Decisiones
 
 | ADR | Título | Estado |
 |---|---|---|
 | [0001](adr/0001-base-de-datos.md) | PostgreSQL como único motor en todos los entornos | Aceptado |
-| [0002](adr/0002-modelo-de-datos.md) | Modelo de datos | Propuesto |
-| [0003](adr/0003-semantica-de-entrega.md) | Semántica de entrega | Propuesto |
-| [0004](adr/0004-contrato-api.md) | Contrato de la API v1 | Propuesto |
-| [0005](adr/0005-seguridad-y-amenazas.md) | Modelo de amenazas y decisiones de seguridad | Propuesto |
-| [0006](adr/0006-concurrencia-y-recuperacion.md) | Toma de trabajos, concurrencia y recuperación | Propuesto |
+| [0002](adr/0002-modelo-de-datos.md) | Modelo de datos | Aceptado |
+| [0003](adr/0003-semantica-de-entrega.md) | Semántica de entrega | Aceptado |
+| [0004](adr/0004-contrato-api.md) | Contrato de la API v1 | Aceptado |
+| [0005](adr/0005-seguridad-y-amenazas.md) | Modelo de amenazas y decisiones de seguridad | Aceptado |
+| [0006](adr/0006-concurrencia-y-recuperacion.md) | Toma de trabajos, concurrencia y recuperación | Aceptado |
 
-## Preguntas abiertas
+## Decididas
 
-Consolidadas desde los ADR. Las primeras bloquean la implementación; las demás pueden decidirse después.
+Aprobadas el 2026-12-07. Eran las que bloqueaban la implementación.
 
-**Bloquean el inicio de la implementación:**
+1. **Alta de tenants:** `POST /v1/admin/tenants`, protegido por `CHASQUI_ADMIN_KEY` y deshabilitado si la variable no está definida. Devuelve la primera API key una sola vez (ADR 0004 y ADR 0005).
+2. **UUIDv7:** librería `java-uuid-generator` 5.2.0, con su generador de bits aleatorios por id (ADR 0002).
+3. **Cliente HTTP saliente:** Apache HttpClient 5 con resolver DNS por instancia (ADR 0005).
+4. **4xx:** fallo permanente, salvo 408 y 429 (ADR 0003, D5).
+5. **`type` de los errores:** URL bajo `https://github.com/Angelitot/chasqui` que apunta al catálogo del ADR 0004.
 
-1. **Alta de tenants** y de su primera API key: endpoint de administración, comando o SQL en el RUNBOOK (ADR 0004).
-2. **Generación de UUIDv7:** implementación propia con tests o librería (ADR 0002).
-3. **Cliente HTTP saliente** con resolver DNS por instancia para fijar la IP, por ejemplo Apache HttpClient 5. Es una dependencia nueva (ADR 0005).
-4. **4xx como fallo permanente**, salvo 408 y 429 (ADR 0003, D5).
-5. **URI de `type` en los errores:** GitHub o un dominio propio. Cambiarla después rompe el contrato (ADR 0004).
+Además, como restricción general, los valores por defecto son livianos para equipos de pocos recursos y todos son configurables (ADR 0006).
 
-**Pueden decidirse después, con valores provisionales:**
+## Preguntas pendientes
 
-6. Retención de eventos, entregas e intentos, que también fija la ventana real de idempotencia (ADR 0002 y ADR 0003).
-7. Ventana total de reintentos; se proponen unas 26 h nominales (ADR 0003).
-8. Valor del límite de eventos por segundo por API key, y si debe ser global con varias instancias (ADR 0003 y ADR 0005).
-9. Suscripciones comodín y catálogo de tipos de evento (ADR 0002).
-10. Tope del reprocesamiento en lote (ADR 0004).
-11. Versión del sobre del webhook y especificación OpenAPI (ADR 0004).
-12. RLS como segunda capa de aislamiento (ADR 0005).
-13. Verificación de la propiedad de las URLs, puertos permitidos y concurrencia por host de destino (ADR 0005).
-14. Secreto de firma consultable o solo al crear y rotar (ADR 0005).
-15. Deshabilitar automáticamente los endpoints con fallos prolongados, y circuit breaker por endpoint (ADR 0003 y ADR 0006).
-16. Reparto equitativo entre tenants en el reclamo (ADR 0006).
-17. Modelo de hilos de los workers (ADR 0006).
+No bloquean la implementación. Se construye con el valor provisional hasta que se decida otra cosa.
+
+| N.º | Pregunta | Valor provisional | ADR |
+|---|---|---|---|
+| 6 | Retención de eventos, entregas e intentos | Sin purga; la idempotencia dura lo que dure el evento (mínimo prometido: 24 h) | 0002, 0003 |
+| 7 | Ventana total de reintentos | 14 intentos, unas 26 h nominales | 0003 |
+| 8 | Límite de eventos por segundo por API key, y si es global | Sin límite activo hasta medir; en memoria y por instancia | 0003, 0005 |
+| 9 | Suscripciones comodín y catálogo de tipos | Coincidencia exacta, sin catálogo | 0002 |
+| 10 | Tope del reprocesamiento en lote | 100 por llamada; el cliente repite mientras `replayed` sea 100 | 0004 |
+| 11 | Versión del sobre del webhook y OpenAPI | Sin versión propia ni especificación publicada | 0004 |
+| 12 | RLS como segunda capa de aislamiento | Sin RLS | 0005 |
+| 13 | Verificación de URLs, puertos y concurrencia por host | Sin verificación; solo 443; 2 envíos simultáneos por host | 0005 |
+| 14 | Secreto de firma consultable | No: solo al crear y rotar | 0005 |
+| 15 | Deshabilitado automático y circuit breaker | Ninguno de los dos | 0003, 0006 |
+| 16 | Reparto equitativo entre tenants | Sin reparto; orden global por `available_at` | 0006 |
+| 17 | Modelo de hilos de los workers | Pool fijo de 4 hilos de plataforma | 0006 |
 
 ## Antes de implementar
 
-Ningún ADR propuesto se implementa sin el OK explícito del responsable del proyecto. Cuando haya OK, cada ADR pasa a "Aceptado" con las respuestas a sus preguntas abiertas, y las migraciones V2 a V5 se crean tal como quedaron aprobadas: después de publicadas, son inmutables.
+El diseño de los ADR 0002 a 0006 está aprobado. Las migraciones V2 a V5 se crean tal como están en el ADR 0002; ninguna de las decisiones anteriores exige cambiar su SQL. Una vez publicadas, son inmutables.
