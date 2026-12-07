@@ -1,5 +1,5 @@
 # Etapa 1: compilar con el JDK y el Maven Wrapper del repo.
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 
 # Primero lo que cambia poco, para aprovechar la caché de capas.
@@ -13,7 +13,7 @@ RUN ./mvnw -B -q -DskipTests package \
     && cp target/chasqui-*.jar app.jar
 
 # Etapa 2: imagen final solo con el JRE y sin privilegios de root.
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd --system chasqui && useradd --system --gid chasqui --no-create-home chasqui
 WORKDIR /app
 COPY --from=build --chown=chasqui:chasqui /workspace/app.jar app.jar
