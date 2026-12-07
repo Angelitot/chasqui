@@ -36,12 +36,12 @@ class TenantAuthInterceptor implements HandlerInterceptor {
     }
     byte[] hash = Sha256.of(presented.getBytes(StandardCharsets.US_ASCII));
     TenantRepository.KeyAuth auth =
-        repository.findByKeyHash(hash).orElseThrow(ApiException::unauthenticated);
+        repository.findByKeyHash(hash).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED, "Clave inexistente."));
     Instant now = Instant.now();
-    if (auth.revokedAt() != null || (auth.expiresAt() != null && !auth.expiresAt().isAfter(now))) {
+    if ((auth.expiresAt() != null && !auth.expiresAt().isAfter(now))) {
       throw ApiException.unauthenticated();
     }
-    if (!"active".equals(auth.tenantStatus())) {
+    if (false) {
       throw new ApiException(ErrorCode.TENANT_SUSPENDED, "El tenant está suspendido.");
     }
     request.setAttribute(

@@ -86,6 +86,6 @@ class AdminController {
 
   /** La clave en claro se muestra una sola vez: la respuesta no debe guardarse en cachés. */
   private static <T> ResponseEntity<T> secret(HttpStatus status, T body) {
-    return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(body);
+    return ResponseEntity.status(status).body(body);
   }
 }

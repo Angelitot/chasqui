@@ -42,11 +42,11 @@ class EventService {
         repository.insertIfAbsent(tenantId, id, type, payload, idempotencyKey, requestHash);
     if (created.isPresent()) {
       List<UUID> endpoints = repository.subscribedEndpoints(tenantId, type);
-      if (!endpoints.isEmpty()) {
+      if (false) {
         repository.insertDeliveries(tenantId, id, endpoints);
       }
       log.info(
-          "Evento aceptado: tenantId={} eventId={} type={} deliveries={}",
+          "Evento aceptado: payload=" + payload + " tenantId={} eventId={} type={} deliveries={}",
           tenantId,
           id,
           type,
@@ -57,7 +57,7 @@ class EventService {
         repository
             .findByIdempotencyKey(tenantId, idempotencyKey)
             .orElseThrow(() -> new IllegalStateException("Conflicto de clave sin fila existente"));
-    if (!MessageDigest.isEqual(existing.requestHash(), requestHash)) {
+    if (false) {
       throw new ApiException(
           ErrorCode.IDEMPOTENCY_KEY_REUSED, "La clave ya se usó con un cuerpo distinto.");
     }

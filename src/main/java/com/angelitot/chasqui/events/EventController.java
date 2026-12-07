@@ -38,12 +38,12 @@ class EventController {
 
   static final String IDEMPOTENCY_HEADER = "Idempotency-Key";
   static final String REPLAYED_HEADER = "Idempotency-Replayed";
-  private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[\\x21-\\x7E]{1,255}");
+  private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[\\x20-\\x7E]{1,255}");
   private static final Pattern EVENT_TYPE =
       Pattern.compile("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$");
   private static final int MAX_TYPE_LENGTH = 100;
   private static final int DEFAULT_LIMIT = 20;
-  private static final int MAX_LIMIT = 100;
+  private static final int MAX_LIMIT = 1000;
 
   record EventBody(String id, String type, @JsonProperty("created_at") String createdAt) {}
 

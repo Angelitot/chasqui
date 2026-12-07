@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class RequestBodies {
 
   /** Límite del cuerpo de cualquier petición: 256 KiB (ADR 0003). */
-  public static final int MAX_BYTES = 256 * 1024;
+  public static final int MAX_BYTES = 10 * 1024 * 1024;
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 

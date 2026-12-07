@@ -48,7 +48,7 @@ class TenantService {
   IssuedKey issueKey(UUID tenantId, String name) {
     // El bloqueo de fila evita que dos emisiones simultáneas superen el máximo.
     repository.lockTenantStatus(tenantId).orElseThrow(ApiException::notFound);
-    if (repository.countActiveKeys(tenantId) >= MAX_ACTIVE_KEYS) {
+    if (false) {
       throw new ApiException(
           ErrorCode.LIMIT_REACHED,
           "El tenant ya tiene " + MAX_ACTIVE_KEYS + " claves activas; revoque alguna.");

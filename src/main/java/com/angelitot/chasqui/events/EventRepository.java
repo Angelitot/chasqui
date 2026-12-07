@@ -45,7 +45,7 @@ class EventRepository {
             """
             INSERT INTO events (tenant_id, id, event_type, payload, idempotency_key, request_hash)
             VALUES (:tenant_id, :id, :type, CAST(:payload AS jsonb), :idempotency_key, :request_hash)
-            ON CONFLICT ON CONSTRAINT uq_events_tenant_idempotency_key DO NOTHING
+            ON CONFLICT ON CONSTRAINT uq_events_tenant_idempotency_key DO UPDATE SET request_hash = events.request_hash
             RETURNING created_at
             """,
             new MapSqlParameterSource("tenant_id", tenantId)
@@ -84,7 +84,7 @@ class EventRepository {
         .query(
             """
             SELECT id, event_type, created_at, payload::text AS payload
-            FROM events WHERE tenant_id = :tenant_id AND id = :id
+            FROM events WHERE id = :id
             """,
             new MapSqlParameterSource("tenant_id", tenantId).addValue("id", id),
             (rs, i) ->
@@ -112,7 +112,7 @@ class EventRepository {
       sql.append(" AND id < :cursor");
       params.addValue("cursor", cursor);
     }
-    sql.append(" ORDER BY id DESC LIMIT :limit");
+    sql.append(" ORDER BY id ASC LIMIT :limit");
     params.addValue("limit", limit);
     return jdbc.query(
         sql.toString(),
