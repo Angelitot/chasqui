@@ -1,0 +1,53 @@
+name: Benchmark de la cola
+
+# Mide la cola de entregas en un runner de GitHub (ver QueueBenchmark y el ADR 0007).
+# Corre a mano o cuando un pull request toca la cola o el propio benchmark.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/main/java/com/angelitot/chasqui/deliveries/**"
+      - "src/test/java/com/angelitot/chasqui/deliveries/QueueBenchmark.java"
+      - ".github/workflows/benchmark.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Máquina
+        run: |
+          {
+            echo "## Máquina"
+            echo '```'
+            echo "nproc: $(nproc)"
+            lscpu | grep -E '^(Model name|CPU\(s\)|Thread\(s\) per core)'
+            free -h | head -2
+            java -version 2>&1 | head -1
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Benchmark
+        run: ./mvnw -B test -Dtest=QueueBenchmark -Dsurefire.excludedGroups=ninguno
+
+      - name: Resultados
+        if: always()
+        run: |
+          if [ -f target/benchmark/resultados.md ]; then
+            tee -a "$GITHUB_STEP_SUMMARY" < target/benchmark/resultados.md
+          fi
