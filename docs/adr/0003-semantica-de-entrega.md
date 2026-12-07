@@ -1,6 +1,6 @@
 # ADR 0003: Semántica de entrega
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-12-07
 
 ## Contexto
@@ -65,10 +65,10 @@ La respuesta repetida se arma solo con campos inmutables del evento (`id`, `type
 
 ### D5. Los 4xx son fallos permanentes, salvo 408 y 429
 
-- **A. Clasificar por código (recomendada).** Un 4xx significa que el receptor rechazó esta petición tal como es, y reenviar los mismos bytes normalmente produce la misma respuesta. Fallar pronto ahorra carga al receptor y avisa antes. Costo: un error transitorio del receptor que responde 4xx (un 404 durante un despliegue, un 401 mientras rota su secreto) manda la entrega a `dead` y obliga a reprocesarla por API.
+- **A. Clasificar por código (adoptada).** Un 4xx significa que el receptor rechazó esta petición tal como es, y reenviar los mismos bytes normalmente produce la misma respuesta. Fallar pronto ahorra carga al receptor y avisa antes. Costo: un error transitorio del receptor que responde 4xx (un 404 durante un despliegue, un 401 mientras rota su secreto) manda la entrega a `dead` y obliga a reprocesarla por API.
 - **B. Reintentar cualquier respuesta que no sea 2xx.** Es más tolerante con receptores mal configurados por un rato. Costo: gasta los reintentos de toda la ventana contra un endpoint que siempre va a rechazar.
 
-Queda como pregunta abierta confirmar A, porque afecta lo que percibe el cliente.
+**Decidido: A.** Todo `4xx` es fallo permanente, salvo `408` y `429`, que se reintentan.
 
 ## Política de reintentos (propuesta, configurable)
 
@@ -126,7 +126,6 @@ Ninguno de estos valores sale de una medición. Son límites de protección con 
 ## Preguntas abiertas
 
 1. ¿Qué ventana total de reintentos necesita el cliente objetivo? La propuesta da unas 26 h nominales.
-2. Confirmar D5: ¿4xx como fallo permanente?
-3. Valor del límite de eventos por segundo por API key, y si debe ser global con más de una instancia (ADR 0005).
-4. Retención de eventos, que fija la ventana real de idempotencia por encima de las 24 h mínimas.
-5. ¿Deshabilitar automáticamente un endpoint que acumula fallos durante días, con aviso al tenant?
+2. Valor del límite de eventos por segundo por API key, y si debe ser global con más de una instancia (ADR 0005).
+3. Retención de eventos, que fija la ventana real de idempotencia por encima de las 24 h mínimas.
+4. ¿Deshabilitar automáticamente un endpoint que acumula fallos durante días, con aviso al tenant?

@@ -1,6 +1,6 @@
 # ADR 0005: Modelo de amenazas y decisiones de seguridad
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-12-07
 
 ## Contexto
@@ -91,10 +91,15 @@ Se recomienda al receptor:
 
 Los tests entregan a `127.0.0.1`, así que solo el perfil de test activa `chasqui.webhooks.allow-private-destinations=true`. Por omisión está en `false`, y activarlo deja un warning en el log.
 
-- **A. Validación en la aplicación (recomendada).** No requiere infraestructura extra, que este equipo no puede correr, y se prueba con tests de comportamiento. Costos: hay que cubrir todos los casos, y el `HttpClient` del JDK no permite fijar la IP por cliente (su resolver configurable, JEP 418, es global a la JVM y también afectaría la conexión a la base). Probablemente haga falta un cliente HTTP con resolver por instancia, como Apache HttpClient 5: es una dependencia nueva y requiere OK.
+- **A. Validación en la aplicación (adoptada).** No requiere infraestructura extra, que este equipo no puede correr, y se prueba con tests de comportamiento. Costos: hay que cubrir todos los casos, y el `HttpClient` del JDK no permite fijar la IP por cliente (su resolver configurable, JEP 418, es global a la JVM y también afectaría la conexión a la base). Por eso hace falta un cliente HTTP con resolver por instancia.
 - **B. Proxy de salida dedicado** (por ejemplo, Smokescreen) que aplica la política en red. Aísla mejor y la aplicación no puede saltárselo por error. Costos: un componente más que desplegar y operar, y no puede ejecutarse en este equipo.
 
-Se recomienda A ahora y B como endurecimiento en producción.
+Se adopta A ahora; B queda como endurecimiento en producción.
+
+**Cliente HTTP saliente (decidido): Apache HttpClient 5** (`org.apache.httpcomponents.client5:httpclient5`), con un `DnsResolver` propio por instancia que resuelve, valida y entrega solo direcciones permitidas. La versión la gestiona el BOM de Spring Boot (5.6.5 en Spring Boot 4.2.0). Al configurarlo:
+- se desactivan las redirecciones y los reintentos automáticos: los reintentos son solo los del ADR 0003;
+- no se toma el proxy del sistema, que resolvería el nombre fuera del control de la aplicación;
+- el límite total de 15 s lo impone la aplicación cancelando la petición, porque los timeouts de conexión y de respuesta no acotan la duración completa.
 
 ### D5. Aislamiento entre tenants en la aplicación, impuesto por FK y tests
 
@@ -120,5 +125,4 @@ El valor del límite no se fija aquí: se decide después de medir (ADR 0003).
 2. ¿Se verifica la propiedad de una URL antes de enviarle eventos, con un desafío como el de otros servicios de webhooks? Reduce el uso como amplificador, pero suma fricción.
 3. ¿Qué puertos de destino se permiten además del 443?
 4. ¿Qué límite de concurrencia por host de destino se aplica, y cómo se configura?
-5. Cliente HTTP saliente: ¿se acepta Apache HttpClient 5 (u otro con resolver por cliente) como dependencia?
-6. ¿El secreto de firma se puede volver a consultar por API, o solo se muestra al crear y al rotar, como propone D2?
+5. ¿El secreto de firma se puede volver a consultar por API, o solo se muestra al crear y al rotar, como propone D2?

@@ -1,6 +1,6 @@
 # ADR 0002: Modelo de datos
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-12-07
 
 ## Contexto
@@ -16,7 +16,11 @@ Restricciones que ya fija `CLAUDE.md`: PostgreSQL 17 (ADR 0001), Spring JDBC sin
 - **A. UUIDv7 (recomendada).** Ordenado por tiempo, así que los índices B-tree crecen por el borde derecho y la paginación por `id` sigue el orden de creación. Sus 74 bits aleatorios lo hacen impracticable de adivinar, y puede exponerse en la API sin un segundo identificador. Costos: 16 bytes por clave; PostgreSQL 17 no tiene `uuidv7()` (llega en la 18), así que se genera en Java, y el JDK 21 tampoco lo trae; revela el instante de creación.
 - **B. `bigint` identity.** Más compacto y nativo. Costos: es secuencial y enumerable, así que exigiría un segundo identificador público y un índice más por tabla.
 
-Se recomienda A porque un solo identificador sirve como clave, como cursor y como id público. La generación (implementación propia pequeña o librería) queda como pregunta abierta; una librería requiere OK.
+Se adopta A porque un solo identificador sirve como clave, como cursor y como id público.
+
+**Generación (decidido): una librería, no una implementación propia.** Se usa `com.fasterxml.uuid:java-uuid-generator` **5.2.0** (Apache-2.0), la última versión en Maven Central el 2026-12-07. Su única dependencia obligatoria es `slf4j-api`, que el proyecto ya tiene. El BOM de Spring Boot no la gestiona, así que la versión se fija en el `pom.xml`. La alternativa revisada, `com.github.f4b6a3:uuid-creator` 6.1.1 (MIT, sin dependencias), también tiene actividad reciente; se prefiere la primera por tener la publicación más nueva y un jar menor.
+
+Se usa `Generators.timeBasedEpochRandomGenerator()`, que genera bits aleatorios nuevos en cada id. **No** se usa `timeBasedEpochGenerator()`: dentro de un mismo milisegundo suma 1 al id anterior, y quien conozca un id podría deducir sus vecinos (ADR 0005). Costo: los ids de un mismo milisegundo no quedan en orden de creación.
 
 ### D2. El tenant forma parte de la clave primaria
 
@@ -76,7 +80,7 @@ Se recomienda A. La idempotencia compara un hash de los bytes originales (ADR 00
 | `lease_expired` | El worker no informó antes de que venciera su lease; lo marca quien reclama. Si el worker tardío termina, lo reemplaza con el resultado real |
 | `not_sent` | No se envió: el endpoint estaba deshabilitado o eliminado al momento del envío |
 
-## SQL propuesto (no se crea todavía)
+## SQL aprobado (las migraciones se crean al implementar)
 
 ### V2__tenants_y_api_keys.sql
 
@@ -293,6 +297,5 @@ INSERT INTO deliveries (tenant_id, id, event_id, endpoint_id) VALUES (...), (...
 ## Preguntas abiertas
 
 1. Retención de eventos, entregas e intentos. Define también la ventana real de idempotencia (ADR 0003) y si hará falta particionar `delivery_attempts` por fecha.
-2. Generación de UUIDv7: implementación propia con tests o librería (requiere OK).
-3. ¿Hacen falta suscripciones comodín (por ejemplo `invoice.*`)? El modelo actual solo admite coincidencia exacta.
-4. ¿Hace falta un catálogo de tipos de evento por tenant, con esquema del payload? Hoy el tipo es texto libre validado por formato.
+2. ¿Hacen falta suscripciones comodín (por ejemplo `invoice.*`)? El modelo actual solo admite coincidencia exacta.
+3. ¿Hace falta un catálogo de tipos de evento por tenant, con esquema del payload? Hoy el tipo es texto libre validado por formato.

@@ -1,6 +1,6 @@
 # ADR 0006: Toma de trabajos, concurrencia y recuperación ante fallos
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-12-07
 
 ## Contexto
@@ -114,6 +114,21 @@ WHERE tenant_id = :tenant_id AND id = :delivery_id
 
 Si el fallo no actualiza ninguna fila, el lease venció y otro worker tiene la entrega, o el endpoint se deshabilitó o eliminó. El resultado queda en el historial y no se hace nada más.
 
+## Recursos y valores por defecto
+
+**Decidido:** Chasqui debe funcionar bien en un equipo de pocos recursos. Los valores por defecto son livianos y todos se pueden cambiar por variables de entorno. No salen de mediciones; se suben solo cuando una medición lo pida.
+
+| Parámetro | Por defecto | Variable de entorno |
+|---|---|---|
+| Entregas simultáneas por instancia (workers) | 4 | `CHASQUI_WORKER_CONCURRENCY` |
+| Intervalo de sondeo (D3) | 1 s | `CHASQUI_WORKER_POLL_INTERVAL` |
+| Espera máxima de envíos al apagar | 20 s | `CHASQUI_WORKER_SHUTDOWN_TIMEOUT` |
+| Conexiones máximas a PostgreSQL | 5 | `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` |
+| Conexiones ociosas mínimas | 1 | `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE` |
+| Hilos HTTP máximos de la API | 20 | `SERVER_TOMCAT_THREADS_MAX` |
+
+El pool de conexiones puede ser casi igual al número de workers, y compartirse con la API, porque ninguna transacción queda abierta durante el HTTP (D1). El cliente HTTP saliente no abre más conexiones que workers haya. El costo es un rendimiento bajo: con 4 workers y receptores que agotan los 15 s, se completan unos 16 intentos por minuto.
+
 ## Invariantes
 
 1. **Ninguna transacción queda abierta durante una llamada HTTP.**
@@ -155,4 +170,4 @@ Si el fallo no actualiza ninguna fila, el lease venció y otro worker tiene la e
 
 1. ¿Hace falta reparto equitativo entre tenants desde el inicio (reclamo por rondas o tope por tenant en cada lote)?
 2. ¿Se implementa un circuit breaker por endpoint en v1, y con qué umbrales?
-3. ¿Cuál es la concurrencia por instancia: hilos de plataforma con un pool fijo o hilos virtuales con un semáforo? Se decide al implementar y medir.
+3. ¿Qué modelo de hilos usan los workers: pool fijo de hilos de plataforma o hilos virtuales con un semáforo? Provisionalmente, un pool fijo del tamaño de `CHASQUI_WORKER_CONCURRENCY`; se revisa al medir.

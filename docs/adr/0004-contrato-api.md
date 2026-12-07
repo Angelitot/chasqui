@@ -1,6 +1,6 @@
 # ADR 0004: Contrato de la API v1
 
-- **Estado**: Propuesto
+- **Estado**: Aceptado
 - **Fecha**: 2026-12-07
 
 ## Contexto
@@ -25,7 +25,7 @@ La API pública es el contrato con los clientes y cambiarla después cuesta caro
 
 ### D3. Errores en `application/problem+json` (RFC 9457) con código estable
 
-- **A. `type` como URI absoluta por tipo de problema, que apunta al catálogo de este ADR, más la extensión `code` (recomendada).** El `type` se puede abrir en el navegador y lleva a la explicación; el `code` es un texto corto y estable para el código del cliente. Costo: atar `type` a una URL de GitHub; moverlo después es un cambio incompatible.
+- **A. `type` como URI absoluta por tipo de problema, que apunta al catálogo de este ADR, más la extensión `code` (adoptada).** El `type` se puede abrir en el navegador y lleva a la explicación; el `code` es un texto corto y estable para el código del cliente. Costo: atar `type` a una URL de GitHub; moverlo después es un cambio incompatible.
 - **B. `type: "about:blank"` y solo `code`.** No depende de ninguna URL. Costo: RFC 9457 reserva `about:blank` para problemas sin semántica más allá del código HTTP, así que se pierde la referencia a la documentación.
 
 ```json
@@ -38,6 +38,14 @@ La API pública es el contrato con los clientes y cambiarla después cuesta caro
   "request_id": "3f1c9a0e-8b0d-4c55-9f43-6a8a2f1d7c21"
 }
 ```
+
+**Formato exacto de `type` (decidido):**
+
+```
+https://github.com/Angelitot/chasqui/blob/main/docs/adr/0004-contrato-api.md#<code>
+```
+
+`<code>` es el valor del campo `code`, en minúsculas y con guiones, y coincide con un encabezado `###` del catálogo de este ADR. La URL es parte del contrato: no se renombran este archivo, la rama `main` ni los encabezados del catálogo. El cliente la trata como un identificador y la compara como texto. Se puede abrir en el navegador una vez que este ADR está en `main`.
 
 `request_id` es el mismo valor que el header `X-Request-Id` de la respuesta y que el `correlationId` de los logs. Los errores de validación agregan `errors: [{"field": "...", "message": "..."}]`. Los `500` nunca incluyen detalles internos.
 
@@ -79,7 +87,7 @@ La API pública es el contrato con los clientes y cambiarla después cuesta caro
 
 Todos los endpoints pueden responder además `401`, `403` (tenant suspendido), `429`, `500` y `503`.
 
-**Fuera de v1:** el alta de tenants y de su primera API key (pregunta abierta).
+**Alta de tenants (decidido):** por un endpoint de administración, `POST /v1/admin/tenants`, que devuelve la primera API key una sola vez. Se autentica con la clave de la variable `CHASQUI_ADMIN_KEY` y no con una API key de tenant (ADR 0005).
 
 ## Catálogo de errores
 
@@ -141,8 +149,6 @@ Cada `code` tiene aquí su encabezado, que es el destino del `type`.
 
 ## Preguntas abiertas
 
-1. ¿Cómo se dan de alta los tenants y su primera API key: endpoint de administración, comando de consola o SQL documentado en el RUNBOOK?
-2. ¿Se mantiene `type` en GitHub, o el proyecto tendrá dominio propio antes de publicar v1?
-3. ¿Cuántas entregas como máximo reprocesa `POST /v1/deliveries/replay` por llamada, y cómo se informa si quedan más?
-4. ¿Hace falta un mecanismo de versión para el sobre del webhook, independiente de `/v1`?
-5. ¿Se publica una especificación OpenAPI generada desde el código? Sería otro archivo de documentación y requiere OK.
+1. ¿Cuántas entregas como máximo reprocesa `POST /v1/deliveries/replay` por llamada, y cómo se informa si quedan más?
+2. ¿Hace falta un mecanismo de versión para el sobre del webhook, independiente de `/v1`?
+3. ¿Se publica una especificación OpenAPI generada desde el código? Sería otro archivo de documentación y requiere OK.
