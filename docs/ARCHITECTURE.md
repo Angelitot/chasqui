@@ -102,7 +102,7 @@ El evento no tiene estado propio. Su progreso se calcula desde sus entregas (ADR
   - `chasqui.delivery.attempt.duration`;
   - `chasqui.deliveries.dead`;
   - `chasqui.delivery.results.fenced` (resultados descartados por fencing).
-- Actuator pasa a un puerto de gestión no publicado (ADR 0005).
+- Actuator está en un puerto de gestión (8081) que no se publica; el puerto público solo ofrece `/healthz` (ADR 0005, ya implementado).
 
 ## Configuración
 

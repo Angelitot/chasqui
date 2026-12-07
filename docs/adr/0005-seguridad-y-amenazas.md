@@ -31,7 +31,7 @@ Chasqui recibe datos de sus clientes y hace peticiones HTTP salientes a URLs que
 | Abuso por volumen en la ingesta | Límite por API key (D6), tope de cuerpo leído al recibir, límites de endpoints, tipos y página | Con varias instancias, el límite por instancia se multiplica |
 | Chasqui como amplificador contra un tercero | Fan-out acotado: como máximo 20 endpoints × 14 intentos = 280 peticiones por evento aceptado, sin contar reprocesamientos manuales, más límite de concurrencia por host de destino | Un tenant puede apuntar endpoints a una víctima; ver pregunta abierta sobre verificación de URLs |
 | Receptor lento o que responde enorme | Límite duro de 15 s, lectura máxima de 1 KiB, sin seguir redirecciones (ADR 0003) | Ninguno relevante |
-| Fuga de información por Actuator | Hoy `/actuator/prometheus` y `/actuator/health` salen por el puerto público (8080, publicado en el compose). Mover Actuator a un puerto de gestión no publicado y no mostrar detalles de health en producción | Ninguno tras el cambio, que es una tarea aparte con OK previo |
+| Fuga de información por Actuator | Actuator va en un puerto de gestión (8081) que no se publica. El puerto público solo ofrece `/healthz`, sin detalles. La interfaz de Prometheus se publica solo en `127.0.0.1` | `/healthz` revela si el servicio y su base están disponibles; el puerto de gestión no tiene autenticación y depende del aislamiento de red |
 | Datos sensibles en logs | Solo se loguean ids y metadatos; nunca payloads, secretos, claves ni cuerpos de respuesta; el `correlationId` ya se sanea | Payloads con datos personales siguen en la base; la retención es una pregunta abierta |
 | Credenciales en la URL del webhook | Se rechazan las URLs con `usuario:clave@` | Ninguno |
 | Alta de tenants por un tercero | Clave de administración por variable de entorno, comparada en tiempo constante; sin la variable, los endpoints no existen (D7) | Quien obtenga la clave puede crear tenants hasta que se cambie |
@@ -132,7 +132,7 @@ Para rotarla se cambia la variable y se reinicia. Es una sola clave compartida, 
 
 - `.env.example` sumará `CHASQUI_SECRETS_KEY` cuando se implemente D2, y `CHASQUI_ADMIN_KEY`, sin valor, cuando se implemente D7.
 - Las pruebas de seguridad son de comportamiento: acceso cruzado por endpoint, cada rango bloqueado, redirecciones, firma verificada con una implementación de referencia y clave revocada.
-- La separación del puerto de Actuator es una tarea propia, con OK previo.
+- La plataforma de despliegue debe apuntar su healthcheck a `/healthz` y no publicar el puerto 8081.
 
 ## Preguntas abiertas
 
