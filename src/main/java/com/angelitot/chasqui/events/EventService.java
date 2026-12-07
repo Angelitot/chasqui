@@ -3,7 +3,6 @@ package com.angelitot.chasqui.events;
 import com.angelitot.chasqui.api.ApiException;
 import com.angelitot.chasqui.api.ErrorCode;
 import com.angelitot.chasqui.api.Ids;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

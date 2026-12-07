@@ -2,7 +2,6 @@ package com.angelitot.chasqui.tenants;
 
 import com.angelitot.chasqui.api.Sha256;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
