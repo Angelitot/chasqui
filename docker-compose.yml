@@ -23,6 +23,8 @@ services:
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      # Vacía deshabilita /v1/admin/**; definida debe tener al menos 32 caracteres.
+      CHASQUI_ADMIN_KEY: ${CHASQUI_ADMIN_KEY:-}
     # El 8081 (Actuator) no se publica. El healthcheck viene del Dockerfile.
     ports:
       - "${APP_PORT:-8080}:8080"

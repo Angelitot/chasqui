@@ -117,7 +117,7 @@ El valor del límite no se fija aquí: se decide después de medir (ADR 0003).
 
 ### D7. Endpoints de administración con una clave del entorno
 
-**Decidido.** `POST /v1/admin/tenants` (y cualquier ruta futura bajo `/v1/admin/`) se autentica con `Authorization: Bearer <clave de administración>`:
+**Decidido.** `POST /v1/admin/tenants`, `POST /v1/admin/tenants/{tenant_id}/api-keys` (enmienda del 2026-12-07 al ADR 0004) y cualquier ruta futura bajo `/v1/admin/` se autentican con `Authorization: Bearer <clave de administración>`:
 
 - la clave se lee solo de la variable de entorno `CHASQUI_ADMIN_KEY`; nunca está en el repositorio ni en la base, y nunca se loguea;
 - si la variable no está definida o está vacía, los endpoints de administración quedan deshabilitados y responden `404`;

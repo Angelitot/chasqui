@@ -4,7 +4,7 @@ Cuando una aplicación tiene que avisar a otros sistemas por webhooks, una llama
 
 ## Estado
 
-En construcción. Hoy existe solo el esqueleto ejecutable: arranca, migra la base con Flyway y expone `/healthz` en el puerto público (8080) y `/actuator/health`, `/actuator/info` y `/actuator/prometheus` en el puerto de gestión (8081). Todavía no hay API de eventos, webhooks ni reintentos.
+En construcción. Hoy la aplicación arranca, migra la base con Flyway, expone `/healthz` en el puerto público (8080) y Actuator en el de gestión (8081), da de alta tenants con API keys y acepta eventos de forma idempotente (`POST /v1/events`, `GET /v1/events`, `GET /v1/events/{id}`). Todavía no hay API de webhooks ni worker de entrega con reintentos.
 
 ## Requisitos
 
@@ -46,7 +46,24 @@ El healthcheck de la plataforma de despliegue debe apuntar a `/healthz`.
 
 ## Configuración
 
-La conexión a la base se define solo por variables de entorno: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Ver `.env.example`.
+La conexión a la base se define solo por variables de entorno: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. `CHASQUI_ADMIN_KEY` es la clave de los endpoints `/v1/admin/**`: sin definir, esos endpoints responden 404; con menos de 32 caracteres, la aplicación no arranca. Ver `.env.example`.
+
+## Uso de la API
+
+El contrato completo está en `docs/adr/0004-contrato-api.md`. Con `CHASQUI_ADMIN_KEY` definida (mínimo 32 caracteres):
+
+```
+# Alta de un tenant: devuelve su API key una sola vez
+curl -X POST localhost:8080/v1/admin/tenants \
+  -H "Authorization: Bearer $CHASQUI_ADMIN_KEY" -H "Content-Type: application/json" \
+  -d '{"name":"Acme"}'
+
+# Enviar un evento; repetir la petición con la misma Idempotency-Key no lo duplica
+curl -X POST localhost:8080/v1/events \
+  -H "Authorization: Bearer chq_..." -H "Content-Type: application/json" \
+  -H "Idempotency-Key: pedido-42" \
+  -d '{"type":"order.created","data":{"order_id":42}}'
+```
 
 ## Registro
 
