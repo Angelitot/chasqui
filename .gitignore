@@ -47,3 +47,6 @@ nbdist/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Datos del PostgreSQL embebido del perfil dev
+.dev-data/

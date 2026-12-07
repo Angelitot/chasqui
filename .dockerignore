@@ -1,0 +1,9 @@
+.git
+.github
+.dev-data
+.env
+.idea
+.vscode
+target
+docs
+*.md
