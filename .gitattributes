@@ -1,0 +1,12 @@
+# Fin de línea LF en el repositorio para que el build funcione igual en Windows, Linux y CI.
+* text=auto eol=lf
+
+# Scripts de Windows con CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binarios.
+*.jar binary
+*.png binary
+*.jpg binary
