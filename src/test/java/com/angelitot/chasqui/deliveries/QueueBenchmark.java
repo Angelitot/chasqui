@@ -2,6 +2,8 @@ package com.angelitot.chasqui.deliveries;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.angelitot.chasqui.EmbeddedPostgresSupport;
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,10 +45,25 @@ class QueueBenchmark {
   @Test
   void mideLaCola() throws IOException {
     List<String> report = new ArrayList<>();
-    // Durabilidad como en producción: commit síncrono en cada transacción.
-    try (QueueTestDatabase db =
-        QueueTestDatabase.create("benchmark_cola", 80, "SET synchronous_commit = on")) {
-      report.add("## Configuración de PostgreSQL\n");
+    // Primero con durabilidad de producción (fsync y commit síncrono); después con la
+    // configuración por defecto del PostgreSQL embebido, para ver cuánto pesa el commit.
+    try (EmbeddedPostgres durable =
+        EmbeddedPostgres.builder()
+            .setServerConfig("fsync", "on")
+            .setServerConfig("synchronous_commit", "on")
+            .start()) {
+      measure(report, "Durabilidad de producción", durable);
+    }
+    measure(report, "PostgreSQL embebido por defecto", EmbeddedPostgresSupport.start());
+    Path out = Path.of("target", "benchmark", "resultados.md");
+    Files.createDirectories(out.getParent());
+    Files.write(out, report);
+    report.forEach(System.out::println);
+  }
+
+  private static void measure(List<String> report, String title, EmbeddedPostgres pg) {
+    try (QueueTestDatabase db = QueueTestDatabase.create(pg, "benchmark_cola", 80, null)) {
+      report.add("## " + title + "\n");
       report.add("| Parámetro | Valor |");
       report.add("|---|---|");
       report.add(
@@ -60,7 +77,7 @@ class QueueBenchmark {
                 + db.jdbc.queryForObject("SHOW " + setting, String.class)
                 + " |");
       }
-      report.add("\n## Resultados (" + REPETITIONS + " repeticiones por escenario)\n");
+      report.add("\n" + REPETITIONS + " repeticiones por escenario:\n");
       report.add("| Escenario | Entregas | Segundos por repetición | Mediana (entregas/s) |");
       report.add("|---|---|---|---|");
       for (Scenario scenario : SCENARIOS) {
@@ -80,22 +97,18 @@ class QueueBenchmark {
                     .mapToObj(s -> String.format(Locale.ROOT, "%.2f", s))
                     .toList(),
                 scenario.deliveries() / sorted[REPETITIONS / 2]);
-        System.out.println("BENCH " + line);
+        System.out.println("BENCH " + title + " " + line);
         report.add(line);
       }
-      report.add("\n## Tablas tras la última repetición\n");
       report.add(
-          String.valueOf(
-              db.jdbc.queryForMap(
+          "\nTablas tras la última repetición: "
+              + db.jdbc.queryForMap(
                   "SELECT pg_size_pretty(pg_total_relation_size('deliveries')) AS deliveries,"
                       + " pg_size_pretty(pg_total_relation_size('delivery_attempts')) AS attempts,"
                       + " (SELECT n_dead_tup FROM pg_stat_user_tables WHERE relname = 'deliveries')"
-                      + " AS deliveries_dead_tuples")));
+                      + " AS deliveries_dead_tuples")
+              + "\n");
     }
-    Path out = Path.of("target", "benchmark", "resultados.md");
-    Files.createDirectories(out.getParent());
-    Files.write(out, report);
-    report.forEach(System.out::println);
   }
 
   /** Una repetición: carga las entregas, arranca los workers y mide hasta vaciar la cola. */

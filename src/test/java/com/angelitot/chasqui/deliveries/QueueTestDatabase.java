@@ -45,7 +45,12 @@ final class QueueTestDatabase implements AutoCloseable {
 
   /** Igual, con una sentencia que se ejecuta al abrir cada conexión (por ejemplo, un SET). */
   static QueueTestDatabase create(String name, int maxConnections, String connectionInitSql) {
-    EmbeddedPostgres pg = EmbeddedPostgresSupport.start();
+    return create(EmbeddedPostgresSupport.start(), name, maxConnections, connectionInitSql);
+  }
+
+  /** Igual, sobre un PostgreSQL embebido concreto (el benchmark usa uno con fsync activado). */
+  static QueueTestDatabase create(
+      EmbeddedPostgres pg, String name, int maxConnections, String connectionInitSql) {
     try (Connection connection = pg.getPostgresDatabase().getConnection();
         Statement statement = connection.createStatement()) {
       statement.execute("DROP DATABASE IF EXISTS " + name + " WITH (FORCE)");
