@@ -119,7 +119,7 @@ final class DeliveryWorker {
               attemptRow("retryable_failure", result),
               delivery.cycleAttemptNumber() >= properties.maxAttempts()
                   ? Transition.dead("attempts_exhausted")
-                  : Transition.retryAfter(java.time.Duration.ZERO));
+                  : Transition.retryAfter(retryPolicy.delayAfter(delivery.cycleAttemptNumber())));
     };
   }
 

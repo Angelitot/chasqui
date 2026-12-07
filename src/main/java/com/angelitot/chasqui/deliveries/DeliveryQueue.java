@@ -48,11 +48,9 @@ public class DeliveryQueue {
           SELECT tenant_id, id, status
           FROM deliveries
           WHERE status IN ('pending', 'in_flight')
-            AND available_at <= now()
             AND cycle_attempt_count < :max_attempts
           ORDER BY available_at
           LIMIT :limit
-          FOR UPDATE
       )
       UPDATE deliveries d
       SET status = 'in_flight',
