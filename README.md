@@ -4,7 +4,7 @@ Cuando una aplicación tiene que avisar a otros sistemas por webhooks, una llama
 
 ## Estado
 
-En construcción. Hoy la aplicación arranca, migra la base con Flyway, expone `/healthz` en el puerto público (8080) y Actuator en el de gestión (8081), da de alta tenants con API keys y acepta eventos de forma idempotente (`POST /v1/events`, `GET /v1/events`, `GET /v1/events/{id}`). Todavía no hay API de webhooks ni worker de entrega con reintentos.
+En construcción. Hoy la aplicación arranca, migra la base con Flyway, expone `/healthz` en el puerto público (8080) y Actuator en el de gestión (8081), da de alta tenants con API keys y acepta eventos de forma idempotente (`POST /v1/events`, `GET /v1/events`, `GET /v1/events/{id}`). También tiene la cola de entregas con workers, lease y reintentos (ADR 0006), todavía sin cliente HTTP real: los workers están desactivados por omisión. Todavía no hay API de webhooks.
 
 ## Requisitos
 
@@ -46,7 +46,9 @@ El healthcheck de la plataforma de despliegue debe apuntar a `/healthz`.
 
 ## Configuración
 
-La conexión a la base se define solo por variables de entorno: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. `CHASQUI_ADMIN_KEY` es la clave de los endpoints `/v1/admin/**`: sin definir, esos endpoints responden 404; con menos de 32 caracteres, la aplicación no arranca. Ver `.env.example`.
+La conexión a la base se define solo por variables de entorno: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Los workers se configuran con `CHASQUI_WORKER_*` (concurrencia, sondeo, lease, reintentos); los valores por omisión están en `application.properties` y en el ADR 0006.
+
+`CHASQUI_ADMIN_KEY` es la clave de los endpoints `/v1/admin/**`: sin definir, esos endpoints responden 404; con menos de 32 caracteres, la aplicación no arranca. Ver `.env.example`.
 
 ## Uso de la API
 

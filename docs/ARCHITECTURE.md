@@ -98,17 +98,20 @@ El evento no tiene estado propio. Su progreso se calcula desde sus entregas (ADR
 - Métricas Micrometer propuestas:
   - `chasqui.events.received` (por resultado: creado, repetido, rechazado);
   - `chasqui.deliveries.claimable` (backlog);
-  - `chasqui.delivery.attempts` (por resultado);
-  - `chasqui.delivery.attempt.duration`;
+  - `chasqui.delivery.attempts` (por resultado, ya implementada);
+  - `chasqui.delivery.attempt.duration` (ya implementada);
   - `chasqui.deliveries.dead`;
-  - `chasqui.delivery.results.fenced` (resultados descartados por fencing).
+  - `chasqui.delivery.results.fenced` (resultados descartados por fencing, ya implementada);
+  - `chasqui.deliveries.claimed` y `chasqui.deliveries.swept` (reclamadas y barridas a `dead`, ya implementadas).
 - Actuator está en un puerto de gestión (8081) que no se publica; el puerto público solo ofrece `/healthz` (ADR 0005, ya implementado).
 
 ## Configuración
 
 Solo por variables de entorno (`CLAUDE.md`):
-- **existentes:** `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`;
-- **previstas:** `CHASQUI_SECRETS_KEY` y `CHASQUI_ADMIN_KEY` (ADR 0005), los parámetros de reintentos, timeouts y límites (ADR 0003), y los de workers, conexiones e hilos, con valores livianos por omisión (ADR 0006).
+- **existentes:** `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `CHASQUI_ADMIN_KEY` (ADR 0005), los de workers (`CHASQUI_WORKER_*`, incluidos los reintentos del ADR 0003), conexiones e hilos, con valores livianos por omisión (ADR 0006);
+- **previstas:** `CHASQUI_SECRETS_KEY` (ADR 0005) y los timeouts y límites del envío HTTP (ADR 0003).
+
+Los workers están desactivados por omisión (`CHASQUI_WORKER_ENABLED=false`) hasta que exista el cliente HTTP real: la entrega es un puerto (`DeliverySender`) y, si se activan sin una implementación, la aplicación no arranca.
 
 ## Decisiones
 
@@ -120,6 +123,7 @@ Solo por variables de entorno (`CLAUDE.md`):
 | [0004](adr/0004-contrato-api.md) | Contrato de la API v1 | Aceptado |
 | [0005](adr/0005-seguridad-y-amenazas.md) | Modelo de amenazas y decisiones de seguridad | Aceptado |
 | [0006](adr/0006-concurrencia-y-recuperacion.md) | Toma de trabajos, concurrencia y recuperación | Aceptado |
+| [0007](adr/0007-postgresql-como-cola.md) | PostgreSQL como cola de entregas, con mediciones | Aceptado |
 
 ## Decididas
 
@@ -150,7 +154,7 @@ No bloquean la implementación. Se construye con el valor provisional hasta que 
 | 14 | Secreto de firma consultable | No: solo al crear y rotar | 0005 |
 | 15 | Deshabilitado automático y circuit breaker | Ninguno de los dos | 0003, 0006 |
 | 16 | Reparto equitativo entre tenants | Sin reparto; orden global por `available_at` | 0006 |
-| 17 | Modelo de hilos de los workers | Pool fijo de 4 hilos de plataforma | 0006 |
+| 17 | Modelo de hilos de los workers | Pool fijo de hilos de plataforma (`CHASQUI_WORKER_CONCURRENCY`, 4 por omisión), ya implementado; se revisa al medir con receptores reales | 0006 |
 
 ## Antes de implementar
 
