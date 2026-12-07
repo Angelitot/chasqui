@@ -23,10 +23,17 @@ Servicio de notificaciones y webhooks con reintentos: una API recibe eventos de 
 
 ## Pruebas
 
-- Pruebas de comportamiento real: HTTP y base de datos con Testcontainers PostgreSQL. Nunca contra bases remotas.
+- Pruebas de comportamiento real: HTTP y base de datos contra PostgreSQL embebido (`io.zonky.test` `embedded-postgres`, un binario real de PostgreSQL), tanto en esta PC como en el CI. Nunca contra bases remotas.
+- La aplicación en desarrollo corre con un perfil `dev` que usa ese mismo PostgreSQL embebido.
+- Antes de adoptar el PostgreSQL embebido, verificar que funciona con la versión de Spring Boot fijada. Si no funciona, la alternativa aprobada es PostgreSQL nativo local con una base de pruebas aislada, y se registra en un ADR.
 - Prohibidos los tests que leen archivos fuente para comprobar texto.
 - Cada aserción nueva se falsifica: reintroducir el defecto, verla fallar y restaurar.
 - No desactivar tests para lograr un build verde.
+
+## Docker
+
+- En este equipo no se ejecuta Docker ni WSL: no hay recursos para correrlos junto a otros programas. Nunca intentes instalarlos ni arrancarlos.
+- El `Dockerfile` y el `docker-compose.yml` existen para el despliegue y los verifica solo el CI de GitHub Actions.
 
 ## Git
 

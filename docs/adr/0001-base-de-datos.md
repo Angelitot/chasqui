@@ -28,3 +28,7 @@ Un test verde tiene que significar que el código funciona contra el motor de pr
 - Positivas: un solo dialecto SQL; las migraciones Flyway se prueban tal como se ejecutan en producción; los tests detectan errores de concurrencia e idempotencia reales.
 - Negativas: los binarios embebidos son PostgreSQL real pero no el mismo proceso empaquetado que en producción; el arranque de los tests de integración es más lento.
 - A partir de ahora: SQL y migraciones se escriben solo para PostgreSQL; la versión mayor de PostgreSQL (17) se fija igual en los binarios embebidos, en el entorno local y en producción.
+
+## Actualización (2026-12-06)
+
+La decisión no cambia: PostgreSQL sigue siendo el único motor en desarrollo, test y producción. Cambia solo cómo se obtiene en desarrollo y en las pruebas: se usa PostgreSQL embebido (`io.zonky.test` `embedded-postgres`, binarios reales de PostgreSQL 17) en lugar de Testcontainers. El motivo es que el equipo de desarrollo no puede ejecutar Docker ni WSL, por falta de recursos para correrlos junto a otros programas. El CI de GitHub Actions usa el mismo PostgreSQL embebido para las pruebas y verifica además el `Dockerfile` y el `docker-compose.yml`, que existen para el despliegue.
