@@ -1,0 +1,2 @@
+-- Migración inicial vacía: fija la línea base de Flyway.
+-- Las tablas llegan en migraciones posteriores. Esta migración es inmutable.
