@@ -85,6 +85,7 @@ https://github.com/Angelitot/chasqui/blob/main/docs/adr/0004-contrato-api.md#<co
 | `GET /v1/api-keys` | Lista claves con `key_hint`, fechas y estado | `200` + página | `400` |
 | `DELETE /v1/api-keys/{api_key_id}` | Revoca una clave de inmediato | `204` | `404` |
 | `POST /v1/admin/tenants` | **Administración.** Crea un tenant `{"name"}` y su primera API key. Devuelve la clave una sola vez | `201` | `400`, `401`, `404`, `413`, `415` |
+| `POST /v1/admin/tenants/{tenant_id}/api-keys` | **Administración.** Emite otra API key `{"name"}` para un tenant existente. Devuelve la clave una sola vez (añadido el 2026-12-07, ver Enmiendas) | `201` | `400`, `401`, `404`, `409`, `413`, `415` |
 
 Todos los endpoints de tenant pueden responder además `401`, `403` (tenant suspendido), `429`, `500` y `503`. El de administración puede responder además `500` y `503`.
 
@@ -147,11 +148,24 @@ Cada `code` tiene aquí su encabezado, que es el destino del `type`.
 ### rate-limited
 `429`. Se superó el límite de eventos por segundo de la API key. Reintente tras `Retry-After`.
 
+### method-not-allowed
+`405`. La ruta existe pero no admite ese método (añadido el 2026-12-07, ver Enmiendas).
+
 ### internal-error
 `500`. Error inesperado. Use `request_id` para reportarlo.
 
 ### service-unavailable
 `503`. La base de datos no está disponible. Reintente tras `Retry-After`.
+
+## Enmiendas
+
+Cambios al contrato hechos al implementarlo, antes de que haya clientes (2026-12-07):
+
+1. **`POST /v1/admin/tenants/{tenant_id}/api-keys`.** Sin él, un tenant que perdiera su única clave no tendría cómo recuperar el acceso mientras no exista `POST /v1/api-keys`. Respeta el máximo de 5 claves activas (`409 limit-reached`) y responde `404` si el tenant no existe. Cuando se implemente `POST /v1/api-keys`, este endpoint seguirá siendo el camino de recuperación.
+2. **Código `method-not-allowed` (405).** Los errores del framework (método no permitido, ruta inexistente, tipo de contenido) salen también como `problem+json`, así que necesitaban código.
+3. **Representación del evento.** `POST /v1/events` y los elementos de `GET /v1/events` devuelven `{"id", "type", "created_at"}`. `GET /v1/events/{event_id}` suma `data` y `deliveries`, con el conteo por estado (`pending`, `in_flight`, `succeeded`, `dead`, `canceled`; los estados sin entregas valen `0`). La respuesta de `POST` incluye `Location: /v1/events/{id}`.
+4. **`idempotency-key-in-use` (409) aún no se emite.** Con una sola transacción, la segunda petición simultánea espera en el índice único y después ve la fila confirmada, así que recibe la respuesta repetida. El código sigue reservado para si se agrega un tiempo máximo de espera.
+5. **Un id de ruta que no es un UUID responde `404`**, igual que uno inexistente.
 
 ## Consecuencias
 
