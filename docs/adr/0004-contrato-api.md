@@ -56,7 +56,7 @@ https://github.com/Angelitot/chasqui/blob/main/docs/adr/0004-contrato-api.md#<co
 
 ## Convenciones
 
-- **Autenticación:** `Authorization: Bearer <api key>` en todos los endpoints (ADR 0005). Sin clave o con una inválida responde `401` con `WWW-Authenticate: Bearer`.
+- **Autenticación:** `Authorization: Bearer <api key>` en todos los endpoints, salvo los de `/v1/admin/`, que usan la clave de administración (ADR 0005). Sin clave o con una inválida responde `401` con `WWW-Authenticate: Bearer`.
 - **Formato:** JSON con campos en `snake_case`. Las peticiones con cuerpo exigen `Content-Type: application/json`, y un campo desconocido en la petición responde `400`.
 - **Datos:** fechas en RFC 3339 y UTC con milisegundos (`2026-12-07T10:15:30.123Z`); ids como UUID en texto.
 - **Aislamiento:** un recurso de otro tenant responde `404`, igual que uno inexistente, y nunca `403`.
@@ -84,8 +84,20 @@ https://github.com/Angelitot/chasqui/blob/main/docs/adr/0004-contrato-api.md#<co
 | `POST /v1/api-keys` | Crea una API key `{"name", "expires_at"?}`. Devuelve la clave una sola vez | `201` | `400`, `409` |
 | `GET /v1/api-keys` | Lista claves con `key_hint`, fechas y estado | `200` + página | `400` |
 | `DELETE /v1/api-keys/{api_key_id}` | Revoca una clave de inmediato | `204` | `404` |
+| `POST /v1/admin/tenants` | **Administración.** Crea un tenant `{"name"}` y su primera API key. Devuelve la clave una sola vez | `201` | `400`, `401`, `404`, `413`, `415` |
 
-Todos los endpoints pueden responder además `401`, `403` (tenant suspendido), `429`, `500` y `503`.
+Todos los endpoints de tenant pueden responder además `401`, `403` (tenant suspendido), `429`, `500` y `503`. El de administración puede responder además `500` y `503`.
+
+Respuesta de `POST /v1/admin/tenants`:
+
+```json
+{
+  "tenant": {"id": "<uuid>", "name": "Acme", "status": "active", "created_at": "2026-12-07T10:15:30.123Z"},
+  "api_key": {"id": "<uuid>", "name": "inicial", "key": "chq_...", "key_hint": "chq_AbCd", "created_at": "2026-12-07T10:15:30.123Z"}
+}
+```
+
+El tenant y la clave se crean en una sola transacción. La primera clave se llama `inicial` y no vence. El endpoint no es idempotente: repetir la petición crea otro tenant. Si `CHASQUI_ADMIN_KEY` no está definida, responde `404` (`not-found`).
 
 **Alta de tenants (decidido):** por un endpoint de administración, `POST /v1/admin/tenants`, que devuelve la primera API key una sola vez. Se autentica con la clave de la variable `CHASQUI_ADMIN_KEY` y no con una API key de tenant (ADR 0005).
 
@@ -112,13 +124,13 @@ Cada `code` tiene aquí su encabezado, que es el destino del `type`.
 `400`. La URL no cumple la política: esquema distinto de `https`, credenciales en la URL, fragmento, puerto no permitido o IP literal de una red privada o reservada (ADR 0005).
 
 ### unauthenticated
-`401`. La API key falta, no existe, está revocada o vencida. La respuesta no dice cuál de esos casos es.
+`401`. La API key falta, no existe, está revocada o vencida; o, en `/v1/admin/`, la clave de administración falta o no coincide. La respuesta no dice cuál de esos casos es.
 
 ### tenant-suspended
 `403`. El tenant está suspendido.
 
 ### not-found
-`404`. El recurso no existe o pertenece a otro tenant.
+`404`. El recurso no existe o pertenece a otro tenant, o los endpoints de administración están deshabilitados.
 
 ### delivery-not-replayable
 `409`. Solo se reprocesan entregas en estado `dead`.

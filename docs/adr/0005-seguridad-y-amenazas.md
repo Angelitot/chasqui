@@ -12,6 +12,7 @@ Chasqui recibe datos de sus clientes y hace peticiones HTTP salientes a URLs que
   - un atacante externo sin clave;
   - un tenant malicioso con una clave válida;
   - un receptor de webhooks malicioso;
+  - un atacante que intenta usar los endpoints de administración;
   - alguien que obtiene una copia de la base de datos (backup o volcado) sin las variables de entorno.
 
 ## Amenazas y mitigaciones
@@ -33,6 +34,7 @@ Chasqui recibe datos de sus clientes y hace peticiones HTTP salientes a URLs que
 | Fuga de información por Actuator | Hoy `/actuator/prometheus` y `/actuator/health` salen por el puerto público (8080, publicado en el compose). Mover Actuator a un puerto de gestión no publicado y no mostrar detalles de health en producción | Ninguno tras el cambio, que es una tarea aparte con OK previo |
 | Datos sensibles en logs | Solo se loguean ids y metadatos; nunca payloads, secretos, claves ni cuerpos de respuesta; el `correlationId` ya se sanea | Payloads con datos personales siguen en la base; la retención es una pregunta abierta |
 | Credenciales en la URL del webhook | Se rechazan las URLs con `usuario:clave@` | Ninguno |
+| Alta de tenants por un tercero | Clave de administración por variable de entorno, comparada en tiempo constante; sin la variable, los endpoints no existen (D7) | Quien obtenga la clave puede crear tenants hasta que se cambie |
 
 ## Decisiones
 
@@ -113,9 +115,22 @@ Se adopta A ahora; B queda como endurecimiento en producción.
 
 El valor del límite no se fija aquí: se decide después de medir (ADR 0003).
 
+### D7. Endpoints de administración con una clave del entorno
+
+**Decidido.** `POST /v1/admin/tenants` (y cualquier ruta futura bajo `/v1/admin/`) se autentica con `Authorization: Bearer <clave de administración>`:
+
+- la clave se lee solo de la variable de entorno `CHASQUI_ADMIN_KEY`; nunca está en el repositorio ni en la base, y nunca se loguea;
+- si la variable no está definida o está vacía, los endpoints de administración quedan deshabilitados y responden `404`;
+- si está definida con menos de 32 caracteres, la aplicación no arranca;
+- la comparación es en tiempo constante: `MessageDigest.isEqual` sobre el SHA-256 de ambos valores, para no revelar tampoco la longitud;
+- la clave de administración no sirve en los endpoints de tenant, y una API key de tenant no sirve en los de administración;
+- cada alta queda en el log con el id del tenant y el `correlationId`.
+
+Para rotarla se cambia la variable y se reinicia. Es una sola clave compartida, sin usuarios ni permisos, y esos endpoints salen por el mismo puerto que la API. En producción conviene dejar la variable sin definir cuando no se estén dando altas.
+
 ## Consecuencias
 
-- `.env.example` sumará `CHASQUI_SECRETS_KEY` cuando se implemente D2.
+- `.env.example` sumará `CHASQUI_SECRETS_KEY` cuando se implemente D2, y `CHASQUI_ADMIN_KEY`, sin valor, cuando se implemente D7.
 - Las pruebas de seguridad son de comportamiento: acceso cruzado por endpoint, cada rango bloqueado, redirecciones, firma verificada con una implementación de referencia y clave revocada.
 - La separación del puerto de Actuator es una tarea propia, con OK previo.
 
