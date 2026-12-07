@@ -133,9 +133,9 @@ public class WorkerPool implements SmartLifecycle {
         }
         Instant claimedAt = clock.instant();
         List<ClaimedDelivery> claimed =
-            queue.claim(free, properties.lease(), properties.maxAttempts());
+            queue.claim(free + 1, properties.lease(), properties.maxAttempts());
         // Solo este hilo toma permisos: los que vio libres siguen libres y esto no espera.
-        freeWorkers.acquireUninterruptibly(claimed.size());
+        freeWorkers.acquireUninterruptibly(Math.min(claimed.size(), free));
         metrics.claimed(claimed.size());
         for (ClaimedDelivery delivery : claimed) {
           submit(delivery, claimedAt);

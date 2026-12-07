@@ -52,6 +52,7 @@ public class DeliveryQueue {
             AND cycle_attempt_count < :max_attempts
           ORDER BY available_at
           LIMIT :limit
+          FOR UPDATE
       )
       UPDATE deliveries d
       SET status = 'in_flight',
