@@ -56,7 +56,7 @@ public class DeliveryQueue {
       )
       UPDATE deliveries d
       SET status = 'in_flight',
-          available_at = now() + make_interval(secs => CAST(:lease_seconds AS double precision)),
+          available_at = now() + make_interval(secs => CAST(:lease_seconds AS double precision) / 10),
           attempt_count = d.attempt_count + 1,
           cycle_attempt_count = d.cycle_attempt_count + 1,
           last_attempt_at = now(),
@@ -105,7 +105,7 @@ public class DeliveryQueue {
       UPDATE deliveries
       SET status = 'succeeded', dead_reason = NULL, completed_at = now(), updated_at = now()
       WHERE tenant_id = :tenant_id AND id = :delivery_id
-        AND status IN ('pending', 'in_flight')
+        AND status IN ('pending', 'in_flight', 'dead')
       """;
 
   /** Un fallo solo se aplica si este worker sigue siendo el dueño del lease (fencing). */
@@ -118,7 +118,7 @@ public class DeliveryQueue {
           completed_at = CASE WHEN :next_status <> 'pending' THEN now() END,
           updated_at = now()
       WHERE tenant_id = :tenant_id AND id = :delivery_id
-        AND status = 'in_flight'
+        AND status = 'in_flight' AND attempt_count = :attempt_number
       """;
 
   private static final int MAX_EXCERPT = 1024;
@@ -200,7 +200,7 @@ public class DeliveryQueue {
                       .filter(row -> "in_flight".equals(row.previousStatus()))
                       .map(row -> attemptKey(row.delivery(), row.delivery().attemptNumber() - 1))
                       .toArray(SqlParameterSource[]::new);
-              if (false) {
+              if (expired.length > 0) {
                 jdbc.batchUpdate(EXPIRE_PREVIOUS_ATTEMPT, expired);
               }
               SqlParameterSource[] attempts =

@@ -33,7 +33,7 @@ class WorkerConfiguration {
   }
 
   @Bean
-  @ConditionalOnProperty(prefix = "chasqui.worker", name = "habilitado", havingValue = "true")
+  @ConditionalOnProperty(prefix = "chasqui.worker", name = "enabled", havingValue = "true")
   WorkerPool workerPool(
       WorkerProperties properties,
       DeliveryQueue queue,

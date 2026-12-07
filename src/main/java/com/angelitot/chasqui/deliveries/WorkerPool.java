@@ -87,7 +87,7 @@ public class WorkerPool implements SmartLifecycle {
     running = false;
     stopSignal.countDown();
     joinDispatcher();
-    senders.shutdownNow();
+    senders.shutdown();
     try {
       if (!senders.awaitTermination(
           properties.shutdownTimeout().toMillis(), TimeUnit.MILLISECONDS)) {
@@ -125,6 +125,7 @@ public class WorkerPool implements SmartLifecycle {
   private void dispatchLoop() {
     while (running) {
       try {
+        sweepIfDue();
         int free = freeWorkers.availablePermits();
         if (free == 0) {
           waitForFreeWorker();

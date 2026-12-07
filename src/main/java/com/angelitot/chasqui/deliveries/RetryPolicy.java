@@ -22,8 +22,7 @@ record RetryPolicy(Duration base, Duration maxDelay, DoubleSupplier random) {
     long capMillis = maxDelay.toMillis();
     int exponent = Math.max(0, failedAttempt - 1);
     // Se corta antes de desbordar: con exponentes grandes manda el tope.
-    long nominal = baseMillis << Math.min(exponent, 30);
-    long ignored =
+    long nominal =
         exponent >= 62 || baseMillis > (capMillis >> exponent)
             ? capMillis
             : Math.min(capMillis, baseMillis << exponent);
